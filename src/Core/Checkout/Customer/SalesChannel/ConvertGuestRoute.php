@@ -11,7 +11,6 @@ use Shopware\Core\Framework\Log\Package;
 use Shopware\Core\Framework\Plugin\Exception\DecorationPatternException;
 use Shopware\Core\Framework\Routing\StoreApiRouteScope;
 use Shopware\Core\Framework\Validation\BuildValidationEvent;
-use Shopware\Core\Framework\Validation\DataBag\DataBag;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
 use Shopware\Core\Framework\Validation\DataValidationDefinition;
 use Shopware\Core\Framework\Validation\DataValidationFactoryInterface;
@@ -69,21 +68,24 @@ class ConvertGuestRoute extends AbstractConvertGuestRoute
             throw CustomerException::registeredCustomerCannotBeConverted($customer->getId());
         }
 
-        $customerData = [
-            'id' => $customer->getId(),
+        $requestDataBag->add([
             'email' => $customer->getEmail(),
-            'guest' => false,
-            'password' => $requestDataBag->get('password'),
-        ];
+        ]);
+        $this->validate($requestDataBag, $context, $additionalValidationDefinitions);
 
-        $this->validate(new DataBag($customerData), $context, $additionalValidationDefinitions);
-
-        $this->customerRepository->update([$customerData], $context->getContext());
+        $this->customerRepository->update([
+            [
+                'id' => $customer->getId(),
+                'email' => $customer->getEmail(),
+                'guest' => false,
+                'password' => $requestDataBag->get('password'),
+            ],
+        ], $context->getContext());
 
         return new SuccessResponse();
     }
 
-    private function validate(DataBag $data, SalesChannelContext $context, ?DataValidationDefinition $additionalValidationDefinitions = null): void
+    private function validate(RequestDataBag $data, SalesChannelContext $context, ?DataValidationDefinition $additionalValidationDefinitions = null): void
     {
         $definition = new DataValidationDefinition('customer.guest.convert');
         $definition->merge($this->passwordValidationFactory->create($context));

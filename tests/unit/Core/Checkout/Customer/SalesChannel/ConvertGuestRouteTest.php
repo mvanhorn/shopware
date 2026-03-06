@@ -86,16 +86,12 @@ class ConvertGuestRouteTest extends TestCase
                 static::equalTo('framework.validation.customer.guest.convert')
             );
 
-        $data = [
-            'id' => 'test-customer-id',
-            'email' => 'test@example.com',
-            'guest' => false,
-            'password' => 'new-password',
-        ];
-
         $this->validator->expects($this->once())
             ->method('validate')
-            ->with($data, static::callback(function (DataValidationDefinition $definition) {
+            ->with([
+                'email' => 'test@example.com',
+                'password' => 'new-password',
+            ], static::callback(function (DataValidationDefinition $definition) {
                 static::assertSame('customer.guest.convert', $definition->getName());
                 static::assertEquals([
                     'password' => [new NotBlank()],
@@ -107,7 +103,12 @@ class ConvertGuestRouteTest extends TestCase
 
         $this->route->convertGuest($requestDataBag, $this->salesChannelContext, $this->customer);
 
-        static::assertSame([[$data]], $this->customerRepository->updates);
+        static::assertSame([[[
+            'id' => 'test-customer-id',
+            'email' => 'test@example.com',
+            'guest' => false,
+            'password' => 'new-password',
+        ]]], $this->customerRepository->updates);
     }
 
     public function testConvertGuestFailsForRegisteredCustomer(): void
@@ -136,16 +137,12 @@ class ConvertGuestRouteTest extends TestCase
         $this->eventDispatcher->expects($this->once())
             ->method('dispatch');
 
-        $data = [
-            'id' => 'test-customer-id',
-            'guest' => false,
-            'password' => '',
-            'email' => 'test@example.com',
-        ];
-
         $this->validator->expects($this->once())
             ->method('validate')
-            ->with($data, static::callback(function (DataValidationDefinition $definition) {
+            ->with([
+                'email' => 'test@example.com',
+                'password' => '',
+            ], static::callback(function (DataValidationDefinition $definition) {
                 static::assertSame('customer.guest.convert', $definition->getName());
                 static::assertEquals([
                     'password' => [new NotBlank()],
@@ -154,7 +151,14 @@ class ConvertGuestRouteTest extends TestCase
 
                 return true;
             }))
-            ->willThrowException(new ConstraintViolationException(new ConstraintViolationList(), $data));
+            ->willThrowException(new ConstraintViolationException(
+                new ConstraintViolationList(),
+                [
+                    'id' => 'test-customer-id',
+                    'guest' => false,
+                    'password' => '',
+                    'email' => 'test@example.com']
+            ));
 
         $this->expectException(ConstraintViolationException::class);
         $this->route->convertGuest($requestDataBag, $this->salesChannelContext, $this->customer);
